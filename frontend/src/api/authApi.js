@@ -1,0 +1,51 @@
+import { request } from './applicationsApi.js';
+
+export function registerStudent({ fullName, email, password }) {
+  return request('/auth/register', {
+    method: 'POST',
+    body: JSON.stringify({
+      fullName: (fullName || '').trim(),
+      email: (email || '').trim().toLowerCase(),
+      password: password || '',
+    }),
+  });
+}
+
+export function loginStudent({ email, password }) {
+  return request('/auth/login', {
+    method: 'POST',
+    body: JSON.stringify({
+      email: (email || '').trim().toLowerCase(),
+      password: password || '',
+    }),
+  });
+}
+
+export function fetchCurrentStudent() {
+  return request('/auth/me');
+}
+
+export function requestStudentPasswordReset(email) {
+  return request('/auth/forgot-password', {
+    method: 'POST',
+    body: JSON.stringify({
+      email: (email || '').trim().toLowerCase(),
+    }),
+  });
+}
+
+export function validateStudentResetToken(token, { signal } = {}) {
+  const params = new URLSearchParams({ token: token || '' });
+  return request(`/auth/reset-password/validate?${params.toString()}`, { signal });
+}
+
+export function resetStudentPassword({ token, newPassword, confirmPassword }) {
+  return request('/auth/reset-password', {
+    method: 'POST',
+    body: JSON.stringify({
+      token: token || '',
+      newPassword: newPassword || '',
+      confirmPassword: confirmPassword || '',
+    }),
+  });
+}
