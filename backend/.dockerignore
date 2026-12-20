@@ -1,0 +1,15 @@
+# Build outputs and local uploads
+target/
+uploads/
+
+# Environment files (including .env.example)
+.env
+.env.*
+
+# Logs and local documentation
+startup-log.txt
+*.log
+docs/
+
+# Git metadata
+.git/
