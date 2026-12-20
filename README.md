@@ -24,6 +24,25 @@ JobTrack is a full-stack web application that connects job seekers (**Students**
 
 ---
 
+## Screenshots
+
+### Student Dashboard
+![Student Dashboard](docs/screenshots/student-dashboard.jpg)
+
+### Browse Jobs
+![Browse Jobs](docs/screenshots/browse-jobs.jpg)
+
+### My Applications
+![My Applications](docs/screenshots/my-applications.jpg)
+
+### Recruiter Dashboard
+![Recruiter Dashboard](docs/screenshots/recruiter-dashboard.jpg)
+
+### Recruiter Job Management
+![Recruiter Job Management](docs/screenshots/recruiter-job-management.jpg)
+
+---
+
 ## Architecture & Project Structure
 
 JobTrack uses a decoupled React + Vite SPA frontend communicating over REST APIs with a stateless Spring Boot backend backed by MySQL. Role isolation (`STUDENT` vs `RECRUITER`) is enforced via HS256 JWT tokens and ownership-scoped JPA queries.
