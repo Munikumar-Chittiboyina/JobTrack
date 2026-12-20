@@ -16,6 +16,7 @@ application-local.yaml
 *.log
 logs/
 *.tmp
+startup-log.txt
 
 # Private keys & certificates
 *.pem
