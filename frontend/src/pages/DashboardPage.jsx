@@ -3,7 +3,6 @@ import {
   AwardIcon,
   BriefcaseIcon,
   CalendarIcon,
-  PlusIcon,
   RefreshIcon,
   SendIcon,
 } from '../components/Icons.jsx';
@@ -12,6 +11,7 @@ import { StatusOverview } from '../components/StatusOverview.jsx';
 import { formatDate } from '../constants/applicationOptions.js';
 
 export function DashboardPage({
+  studentName,
   applications,
   filteredApplications,
   loading,
@@ -40,11 +40,14 @@ export function DashboardPage({
   const responseRate =
     totalCount > 0 ? Math.round(((interviewCount + offerCount) / totalCount) * 100) : 0;
 
+  const trimmedName = studentName?.trim();
+  const greeting = trimmedName ? `Welcome back, ${trimmedName}!` : 'Welcome back!';
+
   return (
     <div className="dashboard-stack">
       <div className="page-header">
         <div>
-          <h1 className="page-heading">Welcome back!</h1>
+          <h1 className="page-heading">{greeting}</h1>
           <p className="page-subheading">
             Here is your live job search pipeline backed by Spring Boot &amp; MySQL.
           </p>
@@ -59,11 +62,6 @@ export function DashboardPage({
           >
             <RefreshIcon size={15} />
             <span>{loading ? 'Refreshing...' : 'Refresh'}</span>
-          </button>
-
-          <button type="button" className="btn btn-primary" onClick={onOpenAddModal}>
-            <PlusIcon size={16} />
-            <span>Add New Application</span>
           </button>
         </div>
       </div>

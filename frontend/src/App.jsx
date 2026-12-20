@@ -753,6 +753,7 @@ function App() {
         <main className="page-content">
           {activePage === 'dashboard' && (
             <DashboardPage
+              studentName={profile?.fullName}
               applications={allApplications}
               filteredApplications={displayedApplications}
               loading={loading}
