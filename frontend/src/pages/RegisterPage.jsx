@@ -1,9 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { registerStudent } from '../api/authApi.js';
 import { BriefcaseIcon } from '../components/Icons.jsx';
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const COLD_START_NOTICE_MS = 4000;
 
 export function RegisterPage({ onRegisterSuccess, onSwitchToLogin, onNotify }) {
   const [form, setForm] = useState({
@@ -15,17 +14,7 @@ export function RegisterPage({ onRegisterSuccess, onSwitchToLogin, onNotify }) {
   const [errors, setErrors] = useState({});
   const [apiError, setApiError] = useState('');
   const [submitting, setSubmitting] = useState(false);
-  const [slowRequest, setSlowRequest] = useState(false);
   const inFlightRef = useRef(false);
-  const slowTimerRef = useRef(null);
-
-  useEffect(() => {
-    return () => {
-      if (slowTimerRef.current) {
-        clearTimeout(slowTimerRef.current);
-      }
-    };
-  }, []);
 
   const handleChange = (field, value) => {
     setForm((prev) => ({ ...prev, [field]: value }));
@@ -84,11 +73,7 @@ export function RegisterPage({ onRegisterSuccess, onSwitchToLogin, onNotify }) {
 
     inFlightRef.current = true;
     setSubmitting(true);
-    setSlowRequest(false);
     setApiError('');
-    slowTimerRef.current = setTimeout(() => {
-      setSlowRequest(true);
-    }, COLD_START_NOTICE_MS);
 
     try {
       const student = await registerStudent({
@@ -109,12 +94,7 @@ export function RegisterPage({ onRegisterSuccess, onSwitchToLogin, onNotify }) {
       setApiError(message);
       onNotify?.(message, 'error');
     } finally {
-      if (slowTimerRef.current) {
-        clearTimeout(slowTimerRef.current);
-        slowTimerRef.current = null;
-      }
       inFlightRef.current = false;
-      setSlowRequest(false);
       setSubmitting(false);
     }
   };
@@ -264,19 +244,8 @@ export function RegisterPage({ onRegisterSuccess, onSwitchToLogin, onNotify }) {
               aria-busy={submitting}
             >
               {submitting && <span className="spinner spinner-sm" aria-hidden="true" />}
-              {submitting
-                ? slowRequest
-                  ? 'Waking up server...'
-                  : 'Creating account...'
-                : 'Create Account'}
+              {submitting ? 'Creating account...' : 'Create Account'}
             </button>
-
-            {slowRequest && (
-              <p className="auth-note" role="status" aria-live="polite" style={{ marginTop: '0.25rem' }}>
-                The server is waking up from idle (free-tier cold start can take 30–60 seconds).
-                Please keep waiting.
-              </p>
-            )}
           </form>
 
           <div className="auth-switch">
