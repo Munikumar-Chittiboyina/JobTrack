@@ -1,8 +1,9 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { registerRecruiter } from '../api/recruiterAuthApi.js';
 import { BriefcaseIcon } from '../components/Icons.jsx';
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const COLD_START_NOTICE_MS = 4000;
 
 export function RecruiterRegisterPage({
   onRegisterSuccess,
@@ -21,6 +22,17 @@ export function RecruiterRegisterPage({
   const [errors, setErrors] = useState({});
   const [apiError, setApiError] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [slowRequest, setSlowRequest] = useState(false);
+  const inFlightRef = useRef(false);
+  const slowTimerRef = useRef(null);
+
+  useEffect(() => {
+    return () => {
+      if (slowTimerRef.current) {
+        clearTimeout(slowTimerRef.current);
+      }
+    };
+  }, []);
 
   const handleChange = (field, value) => {
     setForm((prev) => ({ ...prev, [field]: value }));
@@ -78,14 +90,23 @@ export function RecruiterRegisterPage({
 
   const handleSubmit = async (event) => {
     event.preventDefault();
+    if (inFlightRef.current) {
+      return;
+    }
     const validationErrors = validate();
     if (Object.keys(validationErrors).length > 0) {
       setErrors(validationErrors);
       return;
     }
 
+    inFlightRef.current = true;
     setSubmitting(true);
+    setSlowRequest(false);
     setApiError('');
+    slowTimerRef.current = setTimeout(() => {
+      setSlowRequest(true);
+    }, COLD_START_NOTICE_MS);
+
     try {
       const recruiter = await registerRecruiter({
         fullName: form.fullName,
@@ -107,6 +128,12 @@ export function RecruiterRegisterPage({
       setApiError(message);
       onNotify?.(message, 'error');
     } finally {
+      if (slowTimerRef.current) {
+        clearTimeout(slowTimerRef.current);
+        slowTimerRef.current = null;
+      }
+      inFlightRef.current = false;
+      setSlowRequest(false);
       setSubmitting(false);
     }
   };
@@ -198,7 +225,11 @@ export function RecruiterRegisterPage({
                 <input
                   id="rec-email"
                   type="email"
+                  inputMode="email"
                   autoComplete="email"
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  spellCheck={false}
                   maxLength={180}
                   className={`input ${errors.email ? 'input-error' : ''}`}
                   placeholder="name@company.com"
@@ -292,10 +323,22 @@ export function RecruiterRegisterPage({
               type="submit"
               className="btn btn-primary auth-submit-btn"
               disabled={submitting}
+              aria-busy={submitting}
             >
               {submitting && <span className="spinner spinner-sm" aria-hidden="true" />}
-              {submitting ? 'Creating account...' : 'Create Recruiter Account'}
+              {submitting
+                ? slowRequest
+                  ? 'Waking up server...'
+                  : 'Creating account...'
+                : 'Create Recruiter Account'}
             </button>
+
+            {slowRequest && (
+              <p className="auth-note" role="status" aria-live="polite" style={{ marginTop: '0.25rem' }}>
+                The server is waking up from idle (free-tier cold start can take 30–60 seconds).
+                Please keep waiting.
+              </p>
+            )}
           </form>
 
           <div className="auth-switch">

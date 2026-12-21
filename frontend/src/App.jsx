@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   checkHealth,
   createApplication,
@@ -16,25 +16,70 @@ import {
   getAuthToken,
   setAuthSession,
 } from './api/tokenStorage.js';
-import { ApplicationDetailModal } from './components/ApplicationDetailModal.jsx';
-import { ApplicationModal } from './components/ApplicationModal.jsx';
 import { Sidebar } from './components/Sidebar.jsx';
 import { TopBar } from './components/TopBar.jsx';
 import { EMPTY_PROFILE, formatStatus } from './constants/applicationOptions.js';
-import { AnalyticsPage } from './pages/AnalyticsPage.jsx';
-import { ApplicationsPage } from './pages/ApplicationsPage.jsx';
-import { BrowseJobsPage } from './pages/BrowseJobsPage.jsx';
-import { DashboardPage } from './pages/DashboardPage.jsx';
-import { ForgotPasswordPage } from './pages/ForgotPasswordPage.jsx';
-import { InterviewsPage } from './pages/InterviewsPage.jsx';
 import { LoginPage } from './pages/LoginPage.jsx';
-import { ProfilePage } from './pages/ProfilePage.jsx';
-import { RecruiterDashboardPage } from './pages/RecruiterDashboardPage.jsx';
-import { RecruiterLoginPage } from './pages/RecruiterLoginPage.jsx';
-import { RecruiterRegisterPage } from './pages/RecruiterRegisterPage.jsx';
-import { RegisterPage } from './pages/RegisterPage.jsx';
-import { ResetPasswordPage } from './pages/ResetPasswordPage.jsx';
-import { SettingsPage } from './pages/SettingsPage.jsx';
+
+// Lazy-load secondary views and portals to keep initial mobile login bundle small
+const ApplicationDetailModal = lazy(() =>
+  import('./components/ApplicationDetailModal.jsx').then((m) => ({
+    default: m.ApplicationDetailModal,
+  }))
+);
+const ApplicationModal = lazy(() =>
+  import('./components/ApplicationModal.jsx').then((m) => ({ default: m.ApplicationModal }))
+);
+const AnalyticsPage = lazy(() =>
+  import('./pages/AnalyticsPage.jsx').then((m) => ({ default: m.AnalyticsPage }))
+);
+const ApplicationsPage = lazy(() =>
+  import('./pages/ApplicationsPage.jsx').then((m) => ({ default: m.ApplicationsPage }))
+);
+const BrowseJobsPage = lazy(() =>
+  import('./pages/BrowseJobsPage.jsx').then((m) => ({ default: m.BrowseJobsPage }))
+);
+const DashboardPage = lazy(() =>
+  import('./pages/DashboardPage.jsx').then((m) => ({ default: m.DashboardPage }))
+);
+const ForgotPasswordPage = lazy(() =>
+  import('./pages/ForgotPasswordPage.jsx').then((m) => ({ default: m.ForgotPasswordPage }))
+);
+const InterviewsPage = lazy(() =>
+  import('./pages/InterviewsPage.jsx').then((m) => ({ default: m.InterviewsPage }))
+);
+const ProfilePage = lazy(() =>
+  import('./pages/ProfilePage.jsx').then((m) => ({ default: m.ProfilePage }))
+);
+const RecruiterDashboardPage = lazy(() =>
+  import('./pages/RecruiterDashboardPage.jsx').then((m) => ({
+    default: m.RecruiterDashboardPage,
+  }))
+);
+const RecruiterLoginPage = lazy(() =>
+  import('./pages/RecruiterLoginPage.jsx').then((m) => ({ default: m.RecruiterLoginPage }))
+);
+const RecruiterRegisterPage = lazy(() =>
+  import('./pages/RecruiterRegisterPage.jsx').then((m) => ({ default: m.RecruiterRegisterPage }))
+);
+const RegisterPage = lazy(() =>
+  import('./pages/RegisterPage.jsx').then((m) => ({ default: m.RegisterPage }))
+);
+const ResetPasswordPage = lazy(() =>
+  import('./pages/ResetPasswordPage.jsx').then((m) => ({ default: m.ResetPasswordPage }))
+);
+const SettingsPage = lazy(() =>
+  import('./pages/SettingsPage.jsx').then((m) => ({ default: m.SettingsPage }))
+);
+
+function ViewFallback({ message = 'Loading...' }) {
+  return (
+    <div className="loading-state" role="status" aria-live="polite" style={{ minHeight: '40vh' }}>
+      <div className="spinner" />
+      <span>{message}</span>
+    </div>
+  );
+}
 
 function mapStudentToProfile(student) {
   if (!student) {
@@ -585,11 +630,13 @@ function App() {
   if (authView === 'register') {
     return (
       <>
-        <RegisterPage
-          onRegisterSuccess={handleRegisterSuccess}
-          onSwitchToLogin={() => setAuthView('login')}
-          onNotify={showToast}
-        />
+        <Suspense fallback={<ViewFallback message="Loading registration..." />}>
+          <RegisterPage
+            onRegisterSuccess={handleRegisterSuccess}
+            onSwitchToLogin={() => setAuthView('login')}
+            onNotify={showToast}
+          />
+        </Suspense>
         {toast && (
           <div className={`toast ${toast.type}`} role="status" aria-live="polite">
             {toast.message}
@@ -602,30 +649,32 @@ function App() {
   if (authView === 'recruiter-login') {
     return (
       <>
-        <RecruiterLoginPage
-          initialEmail={recruiterPrefillEmail}
-          successNotice={recruiterNotice}
-          externalError={recruiterErrorNotice}
-          onLoginSuccess={handleRecruiterLoginSuccess}
-          onSwitchToRegister={() => {
-            setRecruiterNotice('');
-            setRecruiterErrorNotice('');
-            setAuthView('recruiter-register');
-          }}
-          onForgotPassword={(emailValue) => {
-            setRecruiterNotice('');
-            setRecruiterErrorNotice('');
-            setForgotPortal('RECRUITER');
-            setForgotPrefillEmail(emailValue || '');
-            setAuthView('forgot-password');
-          }}
-          onSwitchToStudentPortal={() => {
-            setLoginNotice('');
-            setLoginErrorNotice('');
-            setAuthView('login');
-          }}
-          onNotify={showToast}
-        />
+        <Suspense fallback={<ViewFallback message="Loading recruiter portal..." />}>
+          <RecruiterLoginPage
+            initialEmail={recruiterPrefillEmail}
+            successNotice={recruiterNotice}
+            externalError={recruiterErrorNotice}
+            onLoginSuccess={handleRecruiterLoginSuccess}
+            onSwitchToRegister={() => {
+              setRecruiterNotice('');
+              setRecruiterErrorNotice('');
+              setAuthView('recruiter-register');
+            }}
+            onForgotPassword={(emailValue) => {
+              setRecruiterNotice('');
+              setRecruiterErrorNotice('');
+              setForgotPortal('RECRUITER');
+              setForgotPrefillEmail(emailValue || '');
+              setAuthView('forgot-password');
+            }}
+            onSwitchToStudentPortal={() => {
+              setLoginNotice('');
+              setLoginErrorNotice('');
+              setAuthView('login');
+            }}
+            onNotify={showToast}
+          />
+        </Suspense>
         {toast && (
           <div className={`toast ${toast.type}`} role="status" aria-live="polite">
             {toast.message}
@@ -638,16 +687,18 @@ function App() {
   if (authView === 'recruiter-register') {
     return (
       <>
-        <RecruiterRegisterPage
-          onRegisterSuccess={handleRecruiterRegisterSuccess}
-          onSwitchToLogin={() => setAuthView('recruiter-login')}
-          onSwitchToStudentPortal={() => {
-            setLoginNotice('');
-            setLoginErrorNotice('');
-            setAuthView('login');
-          }}
-          onNotify={showToast}
-        />
+        <Suspense fallback={<ViewFallback message="Loading recruiter registration..." />}>
+          <RecruiterRegisterPage
+            onRegisterSuccess={handleRecruiterRegisterSuccess}
+            onSwitchToLogin={() => setAuthView('recruiter-login')}
+            onSwitchToStudentPortal={() => {
+              setLoginNotice('');
+              setLoginErrorNotice('');
+              setAuthView('login');
+            }}
+            onNotify={showToast}
+          />
+        </Suspense>
         {toast && (
           <div className={`toast ${toast.type}`} role="status" aria-live="polite">
             {toast.message}
@@ -660,14 +711,16 @@ function App() {
   if (authView === 'forgot-password') {
     return (
       <>
-        <ForgotPasswordPage
-          portal={forgotPortal}
-          initialEmail={forgotPrefillEmail}
-          onBackToLogin={() => {
-            setAuthView(forgotPortal === 'RECRUITER' ? 'recruiter-login' : 'login');
-          }}
-          onNotify={showToast}
-        />
+        <Suspense fallback={<ViewFallback message="Loading password recovery..." />}>
+          <ForgotPasswordPage
+            portal={forgotPortal}
+            initialEmail={forgotPrefillEmail}
+            onBackToLogin={() => {
+              setAuthView(forgotPortal === 'RECRUITER' ? 'recruiter-login' : 'login');
+            }}
+            onNotify={showToast}
+          />
+        </Suspense>
         {toast && (
           <div className={`toast ${toast.type}`} role="status" aria-live="polite">
             {toast.message}
@@ -681,33 +734,35 @@ function App() {
     const portal = resetContext?.portal || 'STUDENT';
     return (
       <>
-        <ResetPasswordPage
-          portal={portal}
-          token={resetContext?.token || ''}
-          onResetSuccess={(message) => {
-            setResetContext(null);
-            if (portal === 'RECRUITER') {
-              setRecruiterErrorNotice('');
-              setRecruiterNotice(message);
-              setAuthView('recruiter-login');
-            } else {
-              setLoginErrorNotice('');
-              setLoginNotice(message);
-              setAuthView('login');
-            }
-          }}
-          onRequestNewLink={() => {
-            setResetContext(null);
-            setForgotPortal(portal);
-            setForgotPrefillEmail('');
-            setAuthView('forgot-password');
-          }}
-          onBackToLogin={() => {
-            setResetContext(null);
-            setAuthView(portal === 'RECRUITER' ? 'recruiter-login' : 'login');
-          }}
-          onNotify={showToast}
-        />
+        <Suspense fallback={<ViewFallback message="Loading password reset..." />}>
+          <ResetPasswordPage
+            portal={portal}
+            token={resetContext?.token || ''}
+            onResetSuccess={(message) => {
+              setResetContext(null);
+              if (portal === 'RECRUITER') {
+                setRecruiterErrorNotice('');
+                setRecruiterNotice(message);
+                setAuthView('recruiter-login');
+              } else {
+                setLoginErrorNotice('');
+                setLoginNotice(message);
+                setAuthView('login');
+              }
+            }}
+            onRequestNewLink={() => {
+              setResetContext(null);
+              setForgotPortal(portal);
+              setForgotPrefillEmail('');
+              setAuthView('forgot-password');
+            }}
+            onBackToLogin={() => {
+              setResetContext(null);
+              setAuthView(portal === 'RECRUITER' ? 'recruiter-login' : 'login');
+            }}
+            onNotify={showToast}
+          />
+        </Suspense>
         {toast && (
           <div className={`toast ${toast.type}`} role="status" aria-live="polite">
             {toast.message}
@@ -720,14 +775,16 @@ function App() {
   if (authView === 'recruiter-app') {
     return (
       <>
-        <RecruiterDashboardPage
-          recruiter={recruiter}
-          apiHealth={apiHealth}
-          onCheckHealth={checkBackendHealth}
-          onVerifySession={handleVerifyRecruiterSession}
-          onSignOut={handleRecruiterSignOut}
-          onNotify={showToast}
-        />
+        <Suspense fallback={<ViewFallback message="Loading recruiter dashboard..." />}>
+          <RecruiterDashboardPage
+            recruiter={recruiter}
+            apiHealth={apiHealth}
+            onCheckHealth={checkBackendHealth}
+            onVerifySession={handleVerifyRecruiterSession}
+            onSignOut={handleRecruiterSignOut}
+            onNotify={showToast}
+          />
+        </Suspense>
         {toast && (
           <div className={`toast ${toast.type}`} role="status" aria-live="polite">
             {toast.message}
@@ -761,6 +818,7 @@ function App() {
         />
 
         <main className="page-content">
+          <Suspense fallback={<ViewFallback message="Loading view..." />}>
           {activePage === 'dashboard' && (
             <DashboardPage
               studentName={profile?.fullName}
@@ -860,22 +918,31 @@ function App() {
               }}
             />
           )}
+          </Suspense>
         </main>
       </div>
 
-      <ApplicationModal
-        isOpen={isModalOpen}
-        editingApplication={editingApp}
-        onClose={closeModal}
-        onSave={handleSaveApplication}
-        submitting={submittingModal}
-      />
+      {isModalOpen && (
+        <Suspense fallback={null}>
+          <ApplicationModal
+            isOpen={isModalOpen}
+            editingApplication={editingApp}
+            onClose={closeModal}
+            onSave={handleSaveApplication}
+            submitting={submittingModal}
+          />
+        </Suspense>
+      )}
 
-      <ApplicationDetailModal
-        application={selectedApp}
-        onClose={() => setSelectedApp(null)}
-        onEdit={openEditModal}
-      />
+      {selectedApp && (
+        <Suspense fallback={null}>
+          <ApplicationDetailModal
+            application={selectedApp}
+            onClose={() => setSelectedApp(null)}
+            onEdit={openEditModal}
+          />
+        </Suspense>
+      )}
 
       {toast && (
         <div className={`toast ${toast.type}`} role="status" aria-live="polite">

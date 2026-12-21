@@ -42,25 +42,65 @@ async function parseResponseBody(response) {
   return text ? { message: text } : null;
 }
 
+const DEFAULT_TIMEOUT_MS = 30000;
+
 export async function request(path, options = {}) {
+  const { timeoutMs = DEFAULT_TIMEOUT_MS, headers: customHeaders, signal: callerSignal, ...rest } =
+    options;
   const isPublicPath = PUBLIC_AUTH_PATHS.has(path.split('?')[0]);
   const token = isPublicPath ? null : getAuthToken();
+
+  // Combine caller abort signal (search cancellation) with a request timeout
+  const controller = new AbortController();
+  let timedOut = false;
+  const timeoutId =
+    timeoutMs > 0
+      ? setTimeout(() => {
+          timedOut = true;
+          controller.abort();
+        }, timeoutMs)
+      : null;
+
+  const forwardAbort = () => controller.abort();
+  if (callerSignal) {
+    if (callerSignal.aborted) {
+      if (timeoutId) clearTimeout(timeoutId);
+      const abortErr = new DOMException('The operation was aborted.', 'AbortError');
+      throw abortErr;
+    }
+    callerSignal.addEventListener('abort', forwardAbort, { once: true });
+  }
 
   let response;
   try {
     response = await fetch(`${API_BASE_URL}${path}`, {
+      ...rest,
+      signal: controller.signal,
       headers: {
-        ...(options.body ? { 'Content-Type': 'application/json' } : {}),
+        ...(rest.body ? { 'Content-Type': 'application/json' } : {}),
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        ...(options.headers || {}),
+        ...(customHeaders || {}),
       },
-      ...options,
     });
-  } catch {
+  } catch (err) {
+    if (timedOut) {
+      throw new ApiError(
+        'The server took too long to respond. If it is waking up from sleep, please wait a few seconds and try again.',
+        408
+      );
+    }
+    if (err?.name === 'AbortError' || callerSignal?.aborted) {
+      throw err;
+    }
     throw new ApiError(
-      'Unable to reach the backend server. Ensure Spring Boot is running on port 8080.',
+      'Unable to reach the server right now. Please check your internet connection and try again.',
       0
     );
+  } finally {
+    if (timeoutId) clearTimeout(timeoutId);
+    if (callerSignal) {
+      callerSignal.removeEventListener('abort', forwardAbort);
+    }
   }
 
   const data = await parseResponseBody(response);

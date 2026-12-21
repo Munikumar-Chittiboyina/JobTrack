@@ -1,8 +1,11 @@
 import { request } from './applicationsApi.js';
 
+const AUTH_TIMEOUT_MS = 65000;
+
 export function registerRecruiter({ fullName, email, password, companyName, designation }) {
   return request('/recruiter/auth/register', {
     method: 'POST',
+    timeoutMs: AUTH_TIMEOUT_MS,
     body: JSON.stringify({
       fullName: (fullName || '').trim(),
       email: (email || '').trim().toLowerCase(),
@@ -16,6 +19,7 @@ export function registerRecruiter({ fullName, email, password, companyName, desi
 export function loginRecruiter({ email, password }) {
   return request('/recruiter/auth/login', {
     method: 'POST',
+    timeoutMs: AUTH_TIMEOUT_MS,
     body: JSON.stringify({
       email: (email || '').trim().toLowerCase(),
       password: password || '',
@@ -24,12 +28,13 @@ export function loginRecruiter({ email, password }) {
 }
 
 export function fetchCurrentRecruiter() {
-  return request('/recruiter/auth/me');
+  return request('/recruiter/auth/me', { timeoutMs: AUTH_TIMEOUT_MS });
 }
 
 export function requestRecruiterPasswordReset(email) {
   return request('/recruiter/auth/forgot-password', {
     method: 'POST',
+    timeoutMs: AUTH_TIMEOUT_MS,
     body: JSON.stringify({
       email: (email || '').trim().toLowerCase(),
     }),

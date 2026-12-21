@@ -6,6 +6,7 @@ import com.jobtrack.backend.entity.JobType;
 import com.jobtrack.backend.entity.WorkMode;
 import java.util.List;
 import java.util.Optional;
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -14,10 +15,12 @@ import org.springframework.stereotype.Repository;
 @Repository
 public interface JobRepository extends JpaRepository<Job, Long> {
 
+    @EntityGraph(attributePaths = "recruiter")
     List<Job> findByRecruiterIdOrderByCreatedAtDesc(Long recruiterId);
 
     Optional<Job> findByIdAndRecruiterId(Long id, Long recruiterId);
 
+    @EntityGraph(attributePaths = "recruiter")
     List<Job> findByStatusOrderByCreatedAtDesc(JobStatus status);
 
     Optional<Job> findByIdAndStatus(Long id, JobStatus status);

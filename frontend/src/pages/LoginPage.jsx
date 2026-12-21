@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { loginStudent } from '../api/authApi.js';
 import { BriefcaseIcon } from '../components/Icons.jsx';
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const COLD_START_NOTICE_MS = 4000;
 
 export function LoginPage({
   initialEmail = '',
@@ -19,6 +20,17 @@ export function LoginPage({
   const [errors, setErrors] = useState({});
   const [apiError, setApiError] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [slowRequest, setSlowRequest] = useState(false);
+  const inFlightRef = useRef(false);
+  const slowTimerRef = useRef(null);
+
+  useEffect(() => {
+    return () => {
+      if (slowTimerRef.current) {
+        clearTimeout(slowTimerRef.current);
+      }
+    };
+  }, []);
 
   useEffect(() => {
     if (initialEmail) {
@@ -60,14 +72,24 @@ export function LoginPage({
 
   const handleSubmit = async (event) => {
     event.preventDefault();
+    // Synchronous guard prevents rapid mobile double-taps before React disables the button
+    if (inFlightRef.current) {
+      return;
+    }
     const validationErrors = validate();
     if (Object.keys(validationErrors).length > 0) {
       setErrors(validationErrors);
       return;
     }
 
+    inFlightRef.current = true;
     setSubmitting(true);
+    setSlowRequest(false);
     setApiError('');
+    slowTimerRef.current = setTimeout(() => {
+      setSlowRequest(true);
+    }, COLD_START_NOTICE_MS);
+
     try {
       const authData = await loginStudent({ email, password });
       const studentName = authData?.student?.fullName || 'Student';
@@ -84,6 +106,12 @@ export function LoginPage({
       setApiError(message);
       onNotify?.(message, 'error');
     } finally {
+      if (slowTimerRef.current) {
+        clearTimeout(slowTimerRef.current);
+        slowTimerRef.current = null;
+      }
+      inFlightRef.current = false;
+      setSlowRequest(false);
       setSubmitting(false);
     }
   };
@@ -161,7 +189,11 @@ export function LoginPage({
               <input
                 id="login-email"
                 type="email"
+                inputMode="email"
                 autoComplete="email"
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
                 className={`input ${errors.email ? 'input-error' : ''}`}
                 placeholder="you@example.com"
                 value={email}
@@ -210,10 +242,18 @@ export function LoginPage({
               type="submit"
               className="btn btn-primary auth-submit-btn"
               disabled={submitting}
+              aria-busy={submitting}
             >
               {submitting && <span className="spinner spinner-sm" aria-hidden="true" />}
-              {submitting ? 'Signing in...' : 'Sign In'}
+              {submitting ? (slowRequest ? 'Waking up server...' : 'Signing in...') : 'Sign In'}
             </button>
+
+            {slowRequest && (
+              <p className="auth-note" role="status" aria-live="polite" style={{ marginTop: '0.25rem' }}>
+                The server is waking up from idle (free-tier cold start can take 30–60 seconds).
+                Please keep waiting — your sign-in request is still running.
+              </p>
+            )}
           </form>
 
           <div className="auth-switch">

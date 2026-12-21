@@ -9,22 +9,57 @@ export function setResumeUnauthorizedHandler(handler) {
   resumeUnauthorizedHandler = handler;
 }
 
+const RESUME_TIMEOUT_MS = 60000;
+
 async function authorizedFetch(path, options = {}) {
+  const { headers: customHeaders, signal: callerSignal, ...rest } = options;
   const token = getAuthToken();
+
+  const controller = new AbortController();
+  let timedOut = false;
+  const timeoutId = setTimeout(() => {
+    timedOut = true;
+    controller.abort();
+  }, RESUME_TIMEOUT_MS);
+
+  const forwardAbort = () => controller.abort();
+  if (callerSignal) {
+    if (callerSignal.aborted) {
+      clearTimeout(timeoutId);
+      throw new DOMException('The operation was aborted.', 'AbortError');
+    }
+    callerSignal.addEventListener('abort', forwardAbort, { once: true });
+  }
+
   let response;
   try {
     response = await fetch(`${API_BASE_URL}${path}`, {
-      ...options,
+      ...rest,
+      signal: controller.signal,
       headers: {
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        ...(options.headers || {}),
+        ...(customHeaders || {}),
       },
     });
-  } catch {
+  } catch (err) {
+    if (timedOut) {
+      throw new ApiError(
+        'The resume request timed out. Please check your connection and try again.',
+        408
+      );
+    }
+    if (err?.name === 'AbortError' || callerSignal?.aborted) {
+      throw err;
+    }
     throw new ApiError(
-      'Unable to reach the backend server. Ensure Spring Boot is running on port 8080.',
+      'Unable to reach the server right now. Please check your internet connection and try again.',
       0
     );
+  } finally {
+    clearTimeout(timeoutId);
+    if (callerSignal) {
+      callerSignal.removeEventListener('abort', forwardAbort);
+    }
   }
 
   if (response.status === 401) {

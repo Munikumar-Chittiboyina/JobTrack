@@ -1,8 +1,11 @@
 import { request } from './applicationsApi.js';
 
+const AUTH_TIMEOUT_MS = 65000;
+
 export function registerStudent({ fullName, email, password }) {
   return request('/auth/register', {
     method: 'POST',
+    timeoutMs: AUTH_TIMEOUT_MS,
     body: JSON.stringify({
       fullName: (fullName || '').trim(),
       email: (email || '').trim().toLowerCase(),
@@ -14,6 +17,7 @@ export function registerStudent({ fullName, email, password }) {
 export function loginStudent({ email, password }) {
   return request('/auth/login', {
     method: 'POST',
+    timeoutMs: AUTH_TIMEOUT_MS,
     body: JSON.stringify({
       email: (email || '').trim().toLowerCase(),
       password: password || '',
@@ -22,7 +26,7 @@ export function loginStudent({ email, password }) {
 }
 
 export function fetchCurrentStudent() {
-  return request('/auth/me');
+  return request('/auth/me', { timeoutMs: AUTH_TIMEOUT_MS });
 }
 
 export function fetchStudentProfile() {
@@ -57,6 +61,7 @@ export function updateStudentProfile({
 export function requestStudentPasswordReset(email) {
   return request('/auth/forgot-password', {
     method: 'POST',
+    timeoutMs: AUTH_TIMEOUT_MS,
     body: JSON.stringify({
       email: (email || '').trim().toLowerCase(),
     }),
