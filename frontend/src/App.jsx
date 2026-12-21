@@ -7,7 +7,7 @@ import {
   setUnauthorizedHandler,
   updateApplication,
 } from './api/applicationsApi.js';
-import { fetchCurrentStudent } from './api/authApi.js';
+import { fetchCurrentStudent, updateStudentProfile } from './api/authApi.js';
 import { fetchCurrentRecruiter } from './api/recruiterAuthApi.js';
 import { setResumeUnauthorizedHandler } from './api/resumeApi.js';
 import {
@@ -20,7 +20,7 @@ import { ApplicationDetailModal } from './components/ApplicationDetailModal.jsx'
 import { ApplicationModal } from './components/ApplicationModal.jsx';
 import { Sidebar } from './components/Sidebar.jsx';
 import { TopBar } from './components/TopBar.jsx';
-import { INITIAL_PROFILE, formatStatus } from './constants/applicationOptions.js';
+import { EMPTY_PROFILE, formatStatus } from './constants/applicationOptions.js';
 import { AnalyticsPage } from './pages/AnalyticsPage.jsx';
 import { ApplicationsPage } from './pages/ApplicationsPage.jsx';
 import { BrowseJobsPage } from './pages/BrowseJobsPage.jsx';
@@ -35,6 +35,26 @@ import { RecruiterRegisterPage } from './pages/RecruiterRegisterPage.jsx';
 import { RegisterPage } from './pages/RegisterPage.jsx';
 import { ResetPasswordPage } from './pages/ResetPasswordPage.jsx';
 import { SettingsPage } from './pages/SettingsPage.jsx';
+
+function mapStudentToProfile(student) {
+  if (!student) {
+    return EMPTY_PROFILE;
+  }
+  return {
+    id: student.id ?? null,
+    fullName: student.fullName || '',
+    email: student.email || '',
+    title: student.title || '',
+    targetRole: student.targetRole || '',
+    preferredLocation: student.preferredLocation || '',
+    availability: student.availability || '',
+    bio: student.bio || '',
+    skills: Array.isArray(student.skills) ? student.skills : [],
+    hasResume: Boolean(student.hasResume),
+    resumeFileName: student.resumeFileName || null,
+    resumeUploadedAt: student.resumeUploadedAt || null,
+  };
+}
 
 function readInitialResetParams() {
   if (typeof window === 'undefined') {
@@ -78,7 +98,7 @@ function App() {
 
   const [allApplications, setAllApplications] = useState([]);
   const [apiFilteredApplications, setApiFilteredApplications] = useState(null);
-  const [profile, setProfile] = useState(INITIAL_PROFILE);
+  const [profile, setProfile] = useState(EMPTY_PROFILE);
 
   const [loading, setLoading] = useState(true);
   const [tableLoading, setTableLoading] = useState(false);
@@ -181,6 +201,7 @@ function App() {
       clearAuthSession();
       authRoleRef.current = null;
       setRecruiter(null);
+      setProfile(EMPTY_PROFILE);
       setAllApplications([]);
       setApiFilteredApplications(null);
       setSelectedApp(null);
@@ -259,14 +280,7 @@ function App() {
       fetchCurrentStudent()
         .then((student) => {
           if (cancelled) return;
-          setProfile((prev) => ({
-            ...prev,
-            fullName: student.fullName || prev.fullName,
-            email: student.email || prev.email,
-            hasResume: Boolean(student.hasResume),
-            resumeFileName: student.resumeFileName || null,
-            resumeUploadedAt: student.resumeUploadedAt || null,
-          }));
+          setProfile(mapStudentToProfile(student));
           setAuthView('app');
         })
         .catch((err) => {
@@ -424,9 +438,12 @@ function App() {
     }
   };
 
-  const handleUpdateProfile = (nextProfile) => {
-    setProfile(nextProfile);
-    showToast('Profile updated for this session', 'success');
+  const handleUpdateProfile = async (nextProfile) => {
+    const updatedStudent = await updateStudentProfile(nextProfile);
+    const mapped = mapStudentToProfile(updatedStudent);
+    setProfile(mapped);
+    showToast('Profile saved to your account', 'success');
+    return mapped;
   };
 
   const handleNavigateFromAnalytics = (status) => {
@@ -446,17 +463,7 @@ function App() {
       setAuthSession(authData.token, 'STUDENT');
       authRoleRef.current = 'STUDENT';
     }
-    const student = authData?.student;
-    if (student) {
-      setProfile((prev) => ({
-        ...prev,
-        fullName: student.fullName || prev.fullName,
-        email: student.email || prev.email,
-        hasResume: Boolean(student.hasResume),
-        resumeFileName: student.resumeFileName || null,
-        resumeUploadedAt: student.resumeUploadedAt || null,
-      }));
-    }
+    setProfile(mapStudentToProfile(authData?.student));
     setRecruiter(null);
     setLoginNotice('');
     setLoginErrorNotice('');
@@ -469,6 +476,7 @@ function App() {
   const handleSignOut = () => {
     clearAuthSession();
     authRoleRef.current = null;
+    setProfile(EMPTY_PROFILE);
     setAllApplications([]);
     setApiFilteredApplications(null);
     setAuthView('login');
@@ -497,6 +505,7 @@ function App() {
     }
     setAllApplications([]);
     setApiFilteredApplications(null);
+    setProfile(EMPTY_PROFILE);
     setRecruiter(authData?.recruiter || null);
     setRecruiterNotice('');
     setRecruiterErrorNotice('');
@@ -518,6 +527,7 @@ function App() {
   const handleRecruiterSignOut = () => {
     clearAuthSession();
     authRoleRef.current = null;
+    setProfile(EMPTY_PROFILE);
     setRecruiter(null);
     setRecruiterNotice('You have signed out.');
     setRecruiterErrorNotice('');
@@ -776,9 +786,12 @@ function App() {
 
           {activePage === 'browse-jobs' && (
             <BrowseJobsPage
+              key={profile.id ?? 'guest'}
+              profile={profile}
               applications={allApplications}
               onJobApplied={() => refreshAll({ silent: true })}
               onNavigateToApplications={() => setActivePage('applications')}
+              onNavigateToProfile={() => setActivePage('profile')}
               onNotify={showToast}
             />
           )}
@@ -828,16 +841,11 @@ function App() {
 
           {activePage === 'profile' && (
             <ProfilePage
+              key={profile.id ?? 'guest'}
               profile={profile}
               onUpdateProfile={handleUpdateProfile}
-              onResumeUpdated={(updatedStudent) =>
-                setProfile((prev) => ({
-                  ...prev,
-                  hasResume: Boolean(updatedStudent.hasResume),
-                  resumeFileName: updatedStudent.resumeFileName || null,
-                  resumeUploadedAt: updatedStudent.resumeUploadedAt || null,
-                }))
-              }
+              onProfileLoaded={(loadedStudent) => setProfile(mapStudentToProfile(loadedStudent))}
+              onResumeUpdated={(updatedStudent) => setProfile(mapStudentToProfile(updatedStudent))}
               onNotify={showToast}
             />
           )}

@@ -28,6 +28,7 @@ import com.jobtrack.backend.security.RestAuthenticationEntryPoint;
 import com.jobtrack.backend.service.PasswordResetService;
 import com.jobtrack.backend.service.StudentAuthService;
 import java.time.LocalDateTime;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
@@ -83,7 +84,13 @@ class AuthControllerTest {
                 LocalDateTime.of(2026, 12, 19, 19, 5),
                 false,
                 null,
-                null
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                List.of()
         );
         when(studentAuthService.register(any(RegistrationRequest.class))).thenReturn(response);
 
@@ -142,7 +149,13 @@ class AuthControllerTest {
                 LocalDateTime.of(2026, 12, 19, 19, 5),
                 false,
                 null,
-                null
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                List.of()
         );
         AuthResponse authResponse = AuthResponse.of("sample.jwt.token", 86_400_000L, student);
         when(studentAuthService.login(any(LoginRequest.class))).thenReturn(authResponse);
@@ -203,7 +216,13 @@ class AuthControllerTest {
                 LocalDateTime.of(2026, 12, 19, 19, 5),
                 false,
                 null,
-                null
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                List.of()
         );
         when(studentAuthService.getCurrentStudent(7L)).thenReturn(student);
 

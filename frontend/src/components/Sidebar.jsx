@@ -35,7 +35,10 @@ export function Sidebar({
     { id: 'settings', label: 'Settings', icon: SettingsIcon },
   ];
 
-  const initials = profile.fullName
+  const displayName = profile.fullName || 'Student';
+  const displayRole = profile.title || profile.targetRole || 'Student Account';
+
+  const initials = displayName
     .split(' ')
     .filter(Boolean)
     .slice(0, 2)
@@ -138,8 +141,8 @@ export function Sidebar({
           >
             <div className="sidebar-avatar">{initials || 'JT'}</div>
             <div className="sidebar-profile-info">
-              <div className="sidebar-profile-name">{profile.fullName}</div>
-              <div className="sidebar-profile-role">{profile.title}</div>
+              <div className="sidebar-profile-name">{displayName}</div>
+              <div className="sidebar-profile-role">{displayRole}</div>
             </div>
           </button>
 

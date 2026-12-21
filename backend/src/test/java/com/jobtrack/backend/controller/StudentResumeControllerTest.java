@@ -22,6 +22,7 @@ import com.jobtrack.backend.security.RestAuthenticationEntryPoint;
 import com.jobtrack.backend.service.ResumeService;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
@@ -74,7 +75,13 @@ class StudentResumeControllerTest {
                 LocalDateTime.of(2026, 12, 19, 19, 0),
                 true,
                 "Aarav_Resume.pdf",
-                LocalDateTime.of(2026, 12, 19, 22, 5)
+                LocalDateTime.of(2026, 12, 19, 22, 5),
+                null,
+                null,
+                null,
+                null,
+                null,
+                List.of()
         );
     }
 
@@ -140,7 +147,8 @@ class StudentResumeControllerTest {
         StudentResponse cleared = new StudentResponse(
                 1L, "Aarav Sharma", "aarav@example.com",
                 LocalDateTime.of(2026, 12, 19, 19, 0),
-                false, null, null
+                false, null, null,
+                null, null, null, null, null, List.of()
         );
         when(resumeService.deleteStudentResume(1L)).thenReturn(cleared);
 

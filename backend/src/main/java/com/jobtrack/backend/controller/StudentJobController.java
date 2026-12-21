@@ -2,8 +2,10 @@ package com.jobtrack.backend.controller;
 
 import com.jobtrack.backend.dto.JobApplicationResponse;
 import com.jobtrack.backend.dto.JobResponse;
+import com.jobtrack.backend.dto.RecommendedJobResponse;
 import com.jobtrack.backend.security.AuthenticatedStudent;
 import com.jobtrack.backend.service.JobApplicationService;
+import com.jobtrack.backend.service.JobRecommendationService;
 import com.jobtrack.backend.service.JobService;
 import java.net.URI;
 import java.util.List;
@@ -23,13 +25,16 @@ public class StudentJobController {
 
     private final JobService jobService;
     private final JobApplicationService jobApplicationService;
+    private final JobRecommendationService jobRecommendationService;
 
     public StudentJobController(
             JobService jobService,
-            JobApplicationService jobApplicationService
+            JobApplicationService jobApplicationService,
+            JobRecommendationService jobRecommendationService
     ) {
         this.jobService = jobService;
         this.jobApplicationService = jobApplicationService;
+        this.jobRecommendationService = jobRecommendationService;
     }
 
     @GetMapping
@@ -39,6 +44,13 @@ public class StudentJobController {
             @RequestParam(required = false) String workMode
     ) {
         return ResponseEntity.ok(jobService.getPublishedJobs(search, jobType, workMode));
+    }
+
+    @GetMapping("/recommended")
+    public ResponseEntity<List<RecommendedJobResponse>> getRecommendedJobs(
+            @AuthenticationPrincipal AuthenticatedStudent currentStudent
+    ) {
+        return ResponseEntity.ok(jobRecommendationService.getRecommendedJobs(currentStudent.id()));
     }
 
     @GetMapping("/{id}")

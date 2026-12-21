@@ -10,6 +10,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.jobtrack.backend.config.SecurityConfig;
 import com.jobtrack.backend.dto.JobApplicationResponse;
 import com.jobtrack.backend.dto.JobResponse;
+import com.jobtrack.backend.dto.RecommendedJobResponse;
 import com.jobtrack.backend.entity.ApplicationStatus;
 import com.jobtrack.backend.entity.JobStatus;
 import com.jobtrack.backend.entity.JobType;
@@ -23,6 +24,7 @@ import com.jobtrack.backend.security.JwtService;
 import com.jobtrack.backend.security.RestAccessDeniedHandler;
 import com.jobtrack.backend.security.RestAuthenticationEntryPoint;
 import com.jobtrack.backend.service.JobApplicationService;
+import com.jobtrack.backend.service.JobRecommendationService;
 import com.jobtrack.backend.service.JobService;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -56,6 +58,9 @@ class StudentJobControllerTest {
 
     @MockitoBean
     private JobApplicationService jobApplicationService;
+
+    @MockitoBean
+    private JobRecommendationService jobRecommendationService;
 
     private String studentBearer(Long id, String email) {
         Student student = new Student();
@@ -216,5 +221,43 @@ class StudentJobControllerTest {
                         .header(HttpHeaders.AUTHORIZATION, studentBearer(1L, "s@example.com")))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.status").value(404));
+    }
+
+    @Test
+    void getRecommendedJobs_withoutToken_returns401() throws Exception {
+        mockMvc.perform(get("/api/jobs/recommended"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.status").value(401));
+    }
+
+    @Test
+    void getRecommendedJobs_withRecruiterToken_returns403Forbidden() throws Exception {
+        mockMvc.perform(get("/api/jobs/recommended")
+                        .header(HttpHeaders.AUTHORIZATION, recruiterBearer(1L, "r@stripe.com")))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.status").value(403));
+    }
+
+    @Test
+    void getRecommendedJobs_withStudentToken_usesAuthenticatedStudentId() throws Exception {
+        RecommendedJobResponse recommendation = new RecommendedJobResponse(
+                publishedJob(3L),
+                85,
+                List.of("React", "Java"),
+                true,
+                true,
+                List.of("Matches 2 skills: React, Java", "Matches preferred location: Remote")
+        );
+        when(jobRecommendationService.getRecommendedJobs(42L))
+                .thenReturn(List.of(recommendation));
+
+        mockMvc.perform(get("/api/jobs/recommended")
+                        .header(HttpHeaders.AUTHORIZATION, studentBearer(42L, "sravani@example.com")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].job.id").value(3))
+                .andExpect(jsonPath("$[0].matchScore").value(85))
+                .andExpect(jsonPath("$[0].matchedSkills[0]").value("React"))
+                .andExpect(jsonPath("$[0].roleMatch").value(true))
+                .andExpect(jsonPath("$[0].locationMatch").value(true));
     }
 }

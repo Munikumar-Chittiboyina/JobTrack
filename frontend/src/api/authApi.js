@@ -25,6 +25,35 @@ export function fetchCurrentStudent() {
   return request('/auth/me');
 }
 
+export function fetchStudentProfile() {
+  return request('/student/profile');
+}
+
+export function updateStudentProfile({
+  fullName,
+  email,
+  title,
+  targetRole,
+  preferredLocation,
+  availability,
+  bio,
+  skills,
+}) {
+  return request('/student/profile', {
+    method: 'PUT',
+    body: JSON.stringify({
+      fullName: (fullName || '').trim(),
+      email: (email || '').trim().toLowerCase(),
+      title: (title || '').trim(),
+      targetRole: (targetRole || '').trim(),
+      preferredLocation: (preferredLocation || '').trim(),
+      availability: (availability || '').trim(),
+      bio: (bio || '').trim(),
+      skills: Array.isArray(skills) ? skills : [],
+    }),
+  });
+}
+
 export function requestStudentPasswordReset(email) {
   return request('/auth/forgot-password', {
     method: 'POST',

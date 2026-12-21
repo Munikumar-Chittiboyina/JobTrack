@@ -3,6 +3,7 @@ import {
   applyToJob,
   fetchPublishedJobById,
   fetchPublishedJobs,
+  fetchRecommendedJobs,
 } from '../api/studentJobsApi.js';
 import {
   ArrowLeftIcon,
@@ -29,14 +30,20 @@ function parseSkills(skillsString) {
 }
 
 export function BrowseJobsPage({
+  profile,
   applications = [],
   onJobApplied,
   onNavigateToApplications,
+  onNavigateToProfile,
   onNotify,
 }) {
   const [jobs, setJobs] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+
+  const [recommendations, setRecommendations] = useState([]);
+  const [recLoading, setRecLoading] = useState(false);
+  const [recError, setRecError] = useState('');
 
   const [searchQuery, setSearchQuery] = useState('');
   const [jobTypeFilter, setJobTypeFilter] = useState('ALL');
@@ -64,6 +71,41 @@ export function BrowseJobsPage({
 
   const hasActiveFilters =
     searchQuery.trim() !== '' || jobTypeFilter !== 'ALL' || workModeFilter !== 'ALL';
+
+  const hasPreferences = Boolean(
+    (profile?.skills && profile.skills.length > 0) ||
+      profile?.targetRole?.trim() ||
+      profile?.preferredLocation?.trim()
+  );
+
+  const profilePrefsKey = [
+    profile?.id ?? '',
+    profile?.targetRole || '',
+    profile?.preferredLocation || '',
+    Array.isArray(profile?.skills) ? profile.skills.join(',') : '',
+  ].join('|');
+
+  useEffect(() => {
+    const controller = new AbortController();
+    setRecLoading(true);
+    setRecError('');
+    fetchRecommendedJobs({ signal: controller.signal })
+      .then((data) => {
+        if (controller.signal.aborted) return;
+        setRecommendations(Array.isArray(data) ? data : []);
+      })
+      .catch((err) => {
+        if (err.name === 'AbortError' || err?.status === 401) return;
+        setRecError(err?.message || 'Unable to load job recommendations.');
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) {
+          setRecLoading(false);
+        }
+      });
+
+    return () => controller.abort();
+  }, [profilePrefsKey, refreshTick]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -434,6 +476,117 @@ export function BrowseJobsPage({
             Retry
           </button>
         </div>
+      )}
+
+      {!hasActiveFilters && (
+        <section className="card" aria-label="Recommended jobs for you">
+          <div className="card-header" style={{ flexWrap: 'wrap', gap: '0.75rem' }}>
+            <div>
+              <h2 className="card-title">Recommended for You</h2>
+              <p className="card-subtitle">
+                {hasPreferences
+                  ? 'Ranked from your saved skills, target role, and preferred location.'
+                  : 'Add your skills, target role, or preferred location in your profile to get personalized matches.'}
+              </p>
+            </div>
+            {onNavigateToProfile && (
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={onNavigateToProfile}
+              >
+                {hasPreferences ? 'Update Preferences' : 'Complete Profile'}
+              </button>
+            )}
+          </div>
+
+          <div className="card-body">
+            {recLoading ? (
+              <div className="loading-state" style={{ padding: '1rem 0' }}>
+                <div className="spinner spinner-sm" />
+                <span>Finding jobs matching your profile...</span>
+              </div>
+            ) : recError ? (
+              <div className="error-banner" role="alert" style={{ marginBottom: 0 }}>
+                <span>{recError}</span>
+              </div>
+            ) : !hasPreferences ? (
+              <p style={{ color: 'var(--text-muted)', fontSize: '0.88rem', margin: 0 }}>
+                No recommendations yet because your profile preferences are empty.
+              </p>
+            ) : recommendations.length === 0 ? (
+              <p style={{ color: 'var(--text-muted)', fontSize: '0.88rem', margin: 0 }}>
+                No published jobs match your saved skills, target role, or preferred location yet.
+              </p>
+            ) : (
+              <div className="browse-jobs-grid">
+                {recommendations.slice(0, 3).map((rec) => {
+                  const job = rec.job;
+                  const isApplied = appliedJobIds.has(job.id);
+                  return (
+                    <article key={`rec-${job.id}`} className="card browse-job-card">
+                      <div className="browse-job-top">
+                        <div className="company-cell">
+                          <div className="company-avatar">
+                            {(job.companyName || 'JT').slice(0, 2).toUpperCase()}
+                          </div>
+                          <div>
+                            <div className="company-name">{job.jobTitle}</div>
+                            <div className="company-location">{job.companyName}</div>
+                          </div>
+                        </div>
+                        <span className="badge published">{rec.matchScore}% Match</span>
+                      </div>
+
+                      <div className="browse-job-meta">
+                        <span className="interview-meta-item">
+                          <MapPinIcon size={15} />
+                          {job.location || 'Not specified'}
+                        </span>
+                        <span className="interview-meta-item">
+                          <BriefcaseIcon size={15} />
+                          {formatWorkMode(job.workMode)}
+                        </span>
+                      </div>
+
+                      {Array.isArray(rec.matchedSkills) && rec.matchedSkills.length > 0 && (
+                        <div
+                          className="skill-tags"
+                          style={{ justifyContent: 'flex-start', marginTop: 0 }}
+                        >
+                          {rec.matchedSkills.slice(0, 4).map((skill) => (
+                            <span key={skill} className="skill-tag">
+                              {skill}
+                            </span>
+                          ))}
+                        </div>
+                      )}
+
+                      {Array.isArray(rec.matchReasons) && rec.matchReasons.length > 0 && (
+                        <p className="job-desc-preview" style={{ margin: 0 }}>
+                          {rec.matchReasons.join(' · ')}
+                        </p>
+                      )}
+
+                      <div className="browse-job-footer">
+                        <span className={`badge ${isApplied ? 'applied' : 'badge-neutral'}`}>
+                          {isApplied ? 'Applied' : formatJobType(job.jobType)}
+                        </span>
+                        <button
+                          type="button"
+                          className="btn btn-primary btn-sm"
+                          onClick={() => loadJobDetails(job.id)}
+                        >
+                          View Details
+                        </button>
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        </section>
       )}
 
       <section className="card">

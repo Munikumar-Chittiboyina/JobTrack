@@ -43,6 +43,8 @@ public class SecurityConfig {
         http
                 .csrf(csrf -> csrf.disable())
                 .cors(Customizer.withDefaults())
+                .httpBasic(basic -> basic.disable())
+                .formLogin(form -> form.disable())
                 .sessionManagement(session ->
                         session.sessionCreationPolicy(SessionCreationPolicy.STATELESS)
                 )
@@ -69,6 +71,7 @@ public class SecurityConfig {
                         ).permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/recruiter/auth/reset-password/validate").permitAll()
                         .requestMatchers("/api/applications/**").hasRole("STUDENT")
+                        .requestMatchers("/api/student/profile/**").hasRole("STUDENT")
                         .requestMatchers("/api/student/resume/**").hasRole("STUDENT")
                         .requestMatchers(HttpMethod.GET, "/api/student/interviews/**").hasRole("STUDENT")
                         .requestMatchers(HttpMethod.GET, "/api/jobs/**").hasRole("STUDENT")

@@ -24,6 +24,10 @@ export function fetchPublishedJobById(id) {
   return request(`/jobs/${id}`);
 }
 
+export function fetchRecommendedJobs({ signal } = {}) {
+  return request('/jobs/recommended', { signal });
+}
+
 export function applyToJob(jobId) {
   return request(`/jobs/${jobId}/apply`, {
     method: 'POST',

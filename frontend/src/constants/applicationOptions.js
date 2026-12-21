@@ -82,14 +82,17 @@ export function getTodayIsoDate() {
   return `${year}-${month}-${day}`;
 }
 
-export const INITIAL_PROFILE = {
-  fullName: 'Aarav Sharma',
-  title: 'Full Stack Developer',
-  email: 'aarav.sharma@example.com',
-  location: 'Bengaluru, India',
-  targetRole: 'Software Engineer (React & Java Spring Boot)',
-  experience: '2 years',
-  availability: 'Immediate / 30 days notice',
-  bio: 'Full-stack engineer focused on clean React interfaces, Java 21 Spring Boot REST APIs, and reliable MySQL-backed systems.',
-  skills: ['React.js', 'JavaScript', 'Java 21', 'Spring Boot', 'MySQL', 'REST APIs', 'CSS3', 'Git'],
+export const EMPTY_PROFILE = {
+  id: null,
+  fullName: '',
+  email: '',
+  title: '',
+  targetRole: '',
+  preferredLocation: '',
+  availability: '',
+  bio: '',
+  skills: [],
+  hasResume: false,
+  resumeFileName: null,
+  resumeUploadedAt: null,
 };
